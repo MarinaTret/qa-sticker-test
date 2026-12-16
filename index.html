@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StickLab — Магазин авторских стикеров</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --accent: #ec4899;
+      --qa-bar: #0f172a;
+      --mark-color: #8b5cf6;
+      --ok-color: #16a34a;
+      --miss-color: #dc2626;
+      --false-color: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-top: 62px;
+    }
+
+    body.mode-mark {
+      cursor: crosshair;
+    }
+
+    /* Верхняя панель тренажёра */
+    .qa-toolbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 62px;
+      background: var(--qa-bar);
+      color: #f8fafc;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+      gap: 12px;
+    }
+
+    .qa-toolbar__left,
+    .qa-toolbar__center,
+    .qa-toolbar__right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .qa-badge {
+      background: rgba(99, 102, 241, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.45);
+      color: #c7d2fe;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .qa-timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      font-weight: 700;
+      background: #1e293b;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      min-width: 88px;
+      text-align: center;
+    }
+
+    .qa-timer.warn {
+      color: #fbbf24;
+      border-color: #f59e0b;
+    }
+
+    .qa-timer.danger {
+      color: #f87171;
+      border-color: #ef4444;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: #1e293b;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+    }
+
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .mode-switch button.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .mode-switch button.active-mark {
+      background: var(--mark-color);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(139, 92, 246, 0.5);
+    }
+
+    .qa-counter {
+      font-size: 13px;
+      color: #cbd5e1;
+      background: #1e293b;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .qa-finish-btn {
+      background: #10b981;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .qa-finish-btn:hover {
+      background: #059669;
+    }
+
+    .qa-finish-btn:disabled {
+      background: #475569;
+      cursor: default;
+    }
+
+    /* Скрытие контента до старта */
+    .app-shell.locked {
+      visibility: hidden;
+      pointer-events: none;
+      height: calc(100vh - 62px);
+      overflow: hidden;
+    }
+
+    /* Подсветка инспектируемых зон */
+    [data-node] {
+      position: relative;
+      transition: outline 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    body.mode-mark [data-node]:hover {
+      outline: 2px dashed var(--mark-color);
+      outline-offset: 3px;
+      background-color: rgba(139, 92, 246, 0.05);
+      cursor: crosshair !important;
+    }
+
+    body.mode-mark [data-node] * {
+      cursor: crosshair !important;
+    }
+
+    [data-node].user-marked {
+      outline: 2.5px dashed var(--mark-color) !important;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.14);
+    }
+
+    [data-node].user-marked::after {
+      content: "Отмечено";
+      position: absolute;
+      top: -11px;
+      right: -4px;
+      background: var(--mark-color);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      z-index: 30;
+      pointer-events: none;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+    }
+
+    /* Финальная подсветка результатов */
+    [data-node].res-hit {
+      outline: 3px solid var(--ok-color) !important;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 5px rgba(22, 163, 74, 0.16) !important;
+    }
+
+    [data-node].res-hit::after {
+      content: "✓ Верно";
+      position: absolute;
+      top: -12px;
+      right: -4px;
+      background: var(--ok-color);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    [data-node].res-miss {
+      outline: 3px solid var(--miss-color) !important;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 5px rgba(220, 38, 38, 0.16) !important;
+    }
+
+    [data-node].res-miss::after {
+      content: "! Пропущен баг";
+      position: absolute;
+      top: -12px;
+      right: -4px;
+      background: var(--miss-color);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    [data-node].res-false {
+      outline: 2px dashed var(--false-color) !important;
+      outline-offset: 3px;
+    }
+
+    [data-node].res-false::after {
+      content: "× Нет бага";
+      position: absolute;
+      top: -12px;
+      right: -4px;
+      background: var(--false-color);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    /* Шапка магазина */
+    .site-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .header-inner {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--text);
+      text-decoration: none;
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 18px;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .nav-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+
+    .nav-link:hover {
+      color: var(--primary);
+      background: #f1f5f9;
+    }
+
+    .header-phone {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+
+    /* Панель результатов после окончания */
+    .results-panel {
+      display: none;
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin: 22px auto 6px;
+      box-shadow: 0 12px 30px rgba(99, 102, 241, 0.12);
+    }
+
+    .results-panel.visible {
+      display: block;
+    }
+
+    .results-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .results-score {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .results-meta {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 10px;
+    }
+
+    .res-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+
+    .res-item:hover {
+      background: #eef2ff;
+    }
+
+    .res-dot {
+      flex-shrink: 0;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: #fff;
+      margin-top: 1px;
+    }
+
+    .res-dot.hit {
+      background: var(--ok-color);
+    }
+
+    .res-dot.miss {
+      background: var(--miss-color);
+    }
+
+    /* Основная сетка: слева контент, справа корзина */
+    .shop-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 26px;
+      padding-top: 24px;
+      padding-bottom: 56px;
+      align-items: start;
+    }
+
+    /* Промо-баннер */
+    .hero-card {
+      background: linear-gradient(125deg, #eef2ff 0%, #fdf2f8 100%);
+      border: 1px solid #e0e7ff;
+      border-radius: 18px;
+      padding: 28px 30px;
+      margin-bottom: 22px;
+    }
+
+    .hero-tag {
+      display: inline-block;
+      background: #ffffff;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      border: 1px solid #e0e7ff;
+    }
+
+    .hero-title {
+      font-size: 28px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 10px;
+      display: table;
+      border-radius: 6px;
+    }
+
+    .hero-sub {
+      color: #475569;
+      font-size: 15px;
+      max-width: 620px;
+      border-radius: 6px;
+    }
+
+    /* Поштучный мистери-стикер */
+    .mystery-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .mystery-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      min-width: 230px;
+      border-radius: 8px;
+    }
+
+    .mystery-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .mystery-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 2px;
+    }
+
+    .mystery-desc {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .mystery-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mystery-price {
+      font-weight: 700;
+      font-size: 16px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .qty-box {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      padding: 3px;
+    }
+
+    .qty-btn {
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: var(--surface);
+      border-radius: 7px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .qty-btn:hover {
+      background: #eef2ff;
+      color: var(--primary);
+    }
+
+    .qty-val {
+      min-width: 36px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Фильтры каталога */
+    .catalog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      font-size: 21px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-right: 128px;
+    }
+
+    .flt-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .flt-btn.active {
+      background: #eef2ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .flt-btn--compact {
+      width: 136px;
+      white-space: nowrap;
+      overflow: visible;
+      text-align: left;
+    }
+
+    /* Сетка карточек */
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .p-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .p-card.hidden-by-filter {
+      display: none;
+    }
+
+    .p-media {
+      height: 158px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      position: relative;
+    }
+
+    .p-media svg {
+      width: 118px;
+      height: 118px;
+    }
+
+    .p-media__pic {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .p-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .p-tag--lim {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .p-body {
+      flex: 1;
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .p-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .p-desc {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .p-body--serif,
+    .p-body--serif .p-title,
+    .p-body--serif .p-desc {
+      font-family: "Times New Roman", Georgia, Times, serif;
+    }
+
+    .p-body--serif .p-title {
+      font-size: 18px;
+      letter-spacing: 0.02em;
+    }
+
+    .p-body--serif .p-desc {
+      font-size: 14.5px;
+      font-style: italic;
+    }
+
+    .p-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+
+    .p-price-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      padding: 3px 5px;
+      border-radius: 6px;
+    }
+
+    .p-price {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .p-price--sale {
+      color: #e11d48;
+    }
+
+    .p-old-price {
+      font-size: 13px;
+      color: #94a3b8;
+      text-decoration: line-through;
+    }
+
+    .btn-buy {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-buy:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-buy--offset {
+      transform: translate(22px, 17px) rotate(-2.5deg);
+    }
+
+    /* Боковая корзина справа */
+    .cart-aside {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      position: sticky;
+      top: 82px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .cart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding: 3px 4px;
+      border-radius: 6px;
+    }
+
+    .cart-head__title {
+      font-size: 18px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cart-count {
+      background: #eef2ff;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .cart-clear {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .cart-items {
+      min-height: 76px;
+      max-height: 220px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 2px;
+      margin-bottom: 14px;
+    }
+
+    .cart-empty {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      padding: 18px 8px;
+    }
+
+    .c-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      padding: 6px 4px;
+    }
+
+    .c-row + .c-row {
+      border-top: 1px dashed #e2e8f0;
+    }
+
+    .c-row__name {
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .c-row__meta {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .c-row__del {
+      border: none;
+      background: #f1f5f9;
+      color: #64748b;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .c-row__del:hover {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .cart-field {
+      margin-bottom: 14px;
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .cart-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .promo-box {
+      display: flex;
+      gap: 8px;
+    }
+
+    .cart-input,
+    .cart-select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 13px;
+      color: var(--text);
+      background: #f8fafc;
+      outline: none;
+    }
+
+    .promo-btn {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 0 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .promo-msg {
+      font-size: 12px;
+      margin-top: 5px;
+      min-height: 16px;
+    }
+
+    .delivery-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 6px 4px;
+      margin-bottom: 8px;
+      border-radius: 6px;
+    }
+
+    .cart-totals {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .tot-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .tot-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .checkout-btn {
+      width: 100%;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 11px;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .checkout-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    /* Подвал */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 20px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      max-width: 540px;
+      width: 100%;
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.3);
+    }
+
+    .modal-card h2 {
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .modal-card p {
+      font-size: 14.5px;
+      color: #475569;
+      margin-bottom: 14px;
+    }
+
+    .rules-list {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px 14px 32px;
+      font-size: 14px;
+      color: #334155;
+      margin-bottom: 22px;
+    }
+
+    .rules-list li + li {
+      margin-top: 8px;
+    }
+
+    .start-btn {
+      width: 100%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .start-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 18px;
+    }
+
+    .btn-sec {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Уведомления */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s ease;
+      z-index: 2500;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 980px) {
+      .shop-layout {
+        grid-template-columns: 1fr;
+      }
+      .cart-aside {
+        position: static;
+      }
+      .products-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 680px) {
+      body {
+        padding-top: 108px;
+      }
+      .qa-toolbar {
+        height: auto;
+        padding: 10px 14px;
+        flex-wrap: wrap;
+      }
+      .products-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Верхняя панель управления тестированием -->
+  <div class="qa-toolbar">
+    <div class="qa-toolbar__left">
+      <span class="qa-badge">QA Тренажёр</span>
+      <div class="qa-timer" id="qaTimer">05:00</div>
+    </div>
+
+    <div class="qa-toolbar__center">
+      <div class="mode-switch">
+        <button type="button" id="btnModeUse" class="active">🖱 Обычный режим</button>
+        <button type="button" id="btnModeMark">🎯 Отметить баг (M)</button>
+      </div>
+      <div class="qa-counter" id="qaCounter">Отмечено: 0 / 10</div>
+    </div>
+
+    <div class="qa-toolbar__right">
+      <button type="button" class="qa-finish-btn" id="btnFinish" disabled>Завершить и проверить</button>
+    </div>
+  </div>
+
+  <!-- Стартовое окно -->
+  <div class="modal-backdrop" id="startModal">
+    <div class="modal-card">
+      <h2>Найдите 10 багов за 5 минут</h2>
+      <p>Перед вами одностраничный магазин стикеров <strong>StickLab</strong>. На странице спрятано <strong>10 ошибок</strong>: 5 визуально-текстовых и 5 логических/функциональных.</p>
+      <ul class="rules-list">
+        <li>В <strong>Обычном режиме</strong> проверяйте работу сайта: добавляйте стикеры в корзину, меняйте количество, пробуйте кнопки и поля.</li>
+        <li>Переключитесь в <strong>«Отметить баг»</strong> (кнопкой сверху или клавишей <strong>M</strong>) и кликните по проблемному элементу, чтобы поставить метку. Повторный клик снимает метку.</li>
+        <li>Одновременно доступно <strong>10 меток</strong> — штрафов за перестановку нет.</li>
+        <li>По истечении 5 минут или по кнопке «Завершить» откроется разбор всех найденных и пропущенных ошибок.</li>
+      </ul>
+      <button type="button" class="start-btn" id="btnStart">Начать тестирование</button>
+    </div>
+  </div>
+
+  <!-- Подтверждение досрочного завершения -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal-card">
+      <h2>Завершить проверку?</h2>
+      <p id="confirmText">У вас ещё осталось время. Зафиксировать текущие отметки и показать правильные ответы?</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-sec" id="btnCancelFinish">Продолжить поиск</button>
+        <button type="button" class="qa-finish-btn" id="btnConfirmFinish">Да, показать результат</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Оболочка магазина -->
+  <div class="app-shell locked" id="appShell">
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#top" class="brand" data-node="1" onclick="return false;">
+          <span class="brand-icon">✦</span>
+          <span>StickLab</span>
+        </a>
+        <nav class="site-nav">
+          <button type="button" class="nav-link" data-node="2" data-info="Бесплатная курьерская доставка для всех заказов по городу.">Доставка и оплата</button>
+          <button type="button" class="nav-link" data-node="3" data-info="Плотный матовый и голографический винил с защитной ламинацией.">О материалах</button>
+        </nav>
+        <div class="header-phone" data-node="4">8 (800) 555-01-99</div>
+      </div>
+    </header>
+
+    <!-- Блок итогов (показывается после завершения) -->
+    <div class="container">
+      <section class="results-panel" id="resultsPanel">
+        <div class="results-top">
+          <div>
+            <div class="results-score" id="resScoreTitle">Результат</div>
+            <div class="results-meta" id="resMetaText"></div>
+          </div>
+          <button type="button" class="btn-buy" onclick="location.reload()">Пройти заново</button>
+        </div>
+        <div class="results-grid" id="resultsList"></div>
+      </section>
+    </div>
+
+    <main class="container shop-layout">
+      <div class="shop-main">
+        <!-- Баннер -->
+        <section class="hero-card">
+          <div class="hero-tag" data-node="5">Водостойкий винил • Ручная контурная резка</div>
+          <h1 class="hero-title" data-node="6">Авторские виниловые сткиеры для ноутбука и смартфона</h1>
+          <p class="hero-sub" data-node="7">Яркая печать с УФ-защитой: наклейки не боятся воды, не выгорают на солнце и снимаются без липких следов.</p>
+        </section>
+
+        <!-- Мистери-стикер поштучно -->
+        <section class="mystery-bar">
+          <div class="mystery-info" data-node="8">
+            <div class="mystery-icon">🎁</div>
+            <div>
+              <div class="mystery-title">Секретный мистери-стикер (поштучно)</div>
+              <div class="mystery-desc">Случайный виниловый стикер из закрытой коллекции из 40 дизайнов</div>
+            </div>
+          </div>
+          <div class="mystery-controls">
+            <div class="mystery-price" data-node="9">90 ₽ / шт.</div>
+            <div class="qty-box" data-node="10">
+              <button type="button" class="qty-btn" id="mystMinus">−</button>
+              <span class="qty-val" id="mystVal">1</span>
+              <button type="button" class="qty-btn" id="mystPlus">+</button>
+            </div>
+            <button type="button" class="btn-buy" id="mystAddBtn" data-node="11">В корзину</button>
+          </div>
+        </section>
+
+        <!-- Фильтры -->
+        <div class="catalog-head">
+          <h2 class="section-title" data-node="12">Популярные стикерпаки</h2>
+          <div class="filter-row">
+            <button type="button" class="flt-btn active" data-filter="all" data-node="13">Все наборы</button>
+            <button type="button" class="flt-btn" data-filter="cats" data-node="14">Котики и звери</button>
+            <button type="button" class="flt-btn" data-filter="it" data-node="15">IT и работа</button>
+            <button type="button" class="flt-btn flt-btn--compact" data-filter="lim" data-node="16">Показать только лимитированные</button>
+          </div>
+        </div>
+
+        <!-- Каталог товаров -->
+        <div class="products-grid" id="productsGrid">
+
+          <!-- Карточка 1 -->
+          <article class="p-card" data-cat="cats">
+            <div class="p-media" data-node="17">
+              <span class="p-tag">−24%</span>
+              <svg viewBox="0 0 120 120" fill="none">
+                <rect x="14" y="18" width="92" height="84" rx="22" fill="#FFEDD5" stroke="#FB923C" stroke-width="4"/>
+                <polygon points="32,26 42,6 54,26" fill="#FB923C"/>
+                <polygon points="66,26 78,6 88,26" fill="#FB923C"/>
+                <circle cx="46" cy="56" r="6" fill="#1E293B"/>
+                <circle cx="74" cy="56" r="6" fill="#1E293B"/>
+                <ellipse cx="60" cy="68" rx="14" ry="10" fill="#FFFFFF"/>
+                <circle cx="60" cy="65" r="4" fill="#1E293B"/>
+                <rect x="34" y="82" width="52" height="10" rx="5" fill="#6366F1"/>
+              </svg>
+            </div>
+            <div class="p-body" data-node="18">
+              <h3 class="p-title">Пак «Корги на удалёнке»</h3>
+              <p class="p-desc">8 матовых стикеров с пушистым коллегой, кружкой кофе и созвонами.</p>
+            </div>
+            <div class="p-foot">
+              <div class="p-price-wrap" data-node="19">
+                <span class="p-price p-price--sale">190 ₽</span>
+                <span class="p-old-price">250 ₽</span>
+              </div>
+              <button type="button" class="btn-buy js-add" data-id="p1" data-name="Пак «Корги на удалёнке»" data-price="190" data-node="20">В корзину</button>
+            </div>
+          </article>
+
+          <!-- Карточка 2 -->
+          <article class="p-card" data-cat="cats">
+            <div class="p-media" data-node="21">
+              <img class="p-media__pic" src="./assets/stickers/cyber_cat_holo_pack.webp" alt="Пак «Кибер-котик 2077»">
+            </div>
+            <div class="p-body" data-node="22">
+              <h3 class="p-title">Пак «Кибер-котик 2077»</h3>
+              <p class="p-desc">6 голографических наклеек с неоновым котом и пиксельными очками.</p>
+            </div>
+            <div class="p-foot">
+              <div class="p-price-wrap" data-node="23">
+                <span class="p-price">240 ₽</span>
+              </div>
+              <button type="button" class="btn-buy js-add" data-id="p2" data-name="Пак «Кибер-котик 2077»" data-price="240" data-node="24">В корзину</button>
+            </div>
+          </article>
+
+          <!-- Карточка 3 -->
+          <article class="p-card" data-cat="it">
+            <div class="p-media" data-node="25">
+              <svg viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="44" fill="#DCFCE7" stroke="#22C55E" stroke-width="4"/>
+                <ellipse cx="60" cy="64" rx="20" ry="24" fill="#16A34A"/>
+                <line x1="60" y1="40" x2="60" y2="88" stroke="#DCFCE7" stroke-width="3"/>
+                <circle cx="52" cy="54" r="3.5" fill="#DCFCE7"/>
+                <circle cx="68" cy="54" r="3.5" fill="#DCFCE7"/>
+                <circle cx="50" cy="70" r="3.5" fill="#DCFCE7"/>
+                <circle cx="70" cy="70" r="3.5" fill="#DCFCE7"/>
+                <circle cx="60" cy="34" r="9" fill="#1E293B"/>
+              </svg>
+            </div>
+            <div class="p-body p-body--serif" data-node="26">
+              <h3 class="p-title">Пак «Будни инженера»</h3>
+              <p class="p-desc">9 ироничных стикеров про релизы в пятницу, логи и поиск приключений.</p>
+            </div>
+            <div class="p-foot">
+              <div class="p-price-wrap" data-node="27">
+                <span class="p-price">220 ₽</span>
+              </div>
+              <button type="button" class="btn-buy js-add" data-id="p3" data-name="Пак «Будни инженера»" data-price="220" data-node="28">В корзину</button>
+            </div>
+          </article>
+
+          <!-- Карточка 4 -->
+          <article class="p-card" data-cat="it">
+            <div class="p-media" data-node="29">
+              <span class="p-tag">АКЦИЯ</span>
+              <svg viewBox="0 0 120 120" fill="none">
+                <rect x="18" y="24" width="84" height="56" rx="10" fill="#1E1B4B" stroke="#6366F1" stroke-width="4"/>
+                <path d="M10 84H110L102 96H18L10 84Z" fill="#6366F1"/>
+                <path d="M44 46L34 54L44 62" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M76 46L86 54L76 62" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <line x1="64" y1="42" x2="56" y2="66" stroke="#F472B6" stroke-width="4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="p-body" data-node="30">
+              <h3 class="p-title">Пак «Ночной кодер»</h3>
+              <p class="p-desc">7 тёмных стикеров для крышки ноутбука: терминал, луна и фильтр-кофе.</p>
+            </div>
+            <div class="p-foot">
+              <div class="p-price-wrap" data-node="31">
+                <span class="p-price p-price--sale">390 ₽</span>
+                <span class="p-old-price">290 ₽</span>
+              </div>
+              <button type="button" class="btn-buy js-add" data-id="p4" data-name="Пак «Ночной кодер»" data-price="390" data-node="32">В корзину</button>
+            </div>
+          </article>
+
+          <!-- Карточка 5 -->
+          <article class="p-card" data-cat="it lim">
+            <div class="p-media" data-node="33">
+              <span class="p-tag p-tag--lim">Лимитка</span>
+              <svg viewBox="0 0 120 120" fill="none">
+                <path d="M60 14C60 14 94 42 94 72C94 91.8823 78.7777 106 60 106C41.2223 106 26 91.8823 26 72C26 55 38 40 45 34C43 46 50 52 50 52C48 35 60 14 60 14Z" fill="#FB923C" stroke="#EA580C" stroke-width="4"/>
+                <path d="M60 48C60 48 77 63 77 78C77 88 69.5 96 60 96C50.5 96 43 88 43 78C43 63 60 48 60 48Z" fill="#FDE047"/>
+              </svg>
+            </div>
+            <div class="p-body" data-node="34">
+              <h3 class="p-title">Пак «Дедлайн в огне»</h3>
+              <p class="p-desc">6 ярких глянцевых стикеров для задач со статусом «нужно было вчера».</p>
+            </div>
+            <div class="p-foot">
+              <div class="p-price-wrap" data-node="35">
+                <span class="p-price">210 ₽</span>
+              </div>
+              <button type="button" class="btn-buy btn-buy--offset js-add" data-id="p5" data-name="Пак «Дедлайн в огне»" data-price="210" data-node="36">В корзину</button>
+            </div>
+          </article>
+
+          <!-- Карточка 6 -->
+          <article class="p-card" data-cat="cats lim">
+            <div class="p-media" data-node="37">
+              <span class="p-tag p-tag--lim">Лимитка</span>
+              <svg viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="34" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+                <ellipse cx="60" cy="60" rx="52" ry="16" transform="rotate(-20 60 60)" stroke="#EC4899" stroke-width="5"/>
+                <circle cx="49" cy="54" r="4" fill="#1E293B"/>
+                <circle cx="71" cy="54" r="4" fill="#1E293B"/>
+                <path d="M54 66Q60 72 66 66" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="p-body" data-node="38">
+              <h3 class="p-title">Пак «Космо-лапки»</h3>
+              <p class="p-desc">10 стикеров с котами-астронавтами, кометами и далёкими планетами.</p>
+            </div>
+            <div class="p-foot">
+              <div class="p-price-wrap" data-node="39">
+                <span class="p-price">260 ₽</span>
+              </div>
+              <button type="button" class="btn-buy js-add" data-id="p6" data-name="Пак «Космо-лапки»" data-price="260" data-node="40">В корзину</button>
+            </div>
+          </article>
+
+        </div>
+      </div>
+
+      <!-- Боковая панель корзины справа -->
+      <aside class="cart-aside">
+        <div class="cart-head" data-node="41">
+          <div class="cart-head__title">
+            <span>Корзина</span>
+            <span class="cart-count" id="cartCount">0</span>
+          </div>
+          <button type="button" class="cart-clear" id="cartClearBtn">Очистить</button>
+        </div>
+
+        <div class="cart-items" id="cartItems" data-node="42">
+          <div class="cart-empty">В корзине пока пусто — добавьте любой стикерпак</div>
+        </div>
+
+        <div class="cart-field" data-node="43">
+          <label class="cart-label" for="promoInput">Промокод (тест: NEW10)</label>
+          <div class="promo-box">
+            <input type="text" id="promoInput" class="cart-input" placeholder="Введите код">
+            <button type="button" class="promo-btn" id="promoApplyBtn">Применить</button>
+          </div>
+          <div class="promo-msg" id="promoMsg"></div>
+        </div>
+
+        <div class="cart-field" data-node="44">
+          <label class="cart-label" for="deliveryDate">Дата доставки курьером</label>
+          <select id="deliveryDate" class="cart-select">
+            <option value="d1">14 мая 2022 (сб), 10:00–18:00</option>
+            <option value="d2">15 мая 2022 (вс), 10:00–18:00</option>
+            <option value="d3">16 мая 2022 (пн), 12:00–21:00</option>
+          </select>
+        </div>
+
+        <div class="delivery-line" data-node="45">
+          <span>Доставка курьером</span>
+          <strong>0 ₽ (бесплатно)</strong>
+        </div>
+
+        <div class="cart-totals" data-node="46">
+          <div class="tot-sub">
+            <span>Сумма товаров:</span>
+            <span id="subTotalVal">0 ₽</span>
+          </div>
+          <div class="tot-sub" id="discountRow" style="display:none; color:#16a34a;">
+            <span>Скидка по промокоду:</span>
+            <span id="discountVal">−0 ₽</span>
+          </div>
+          <div class="tot-main">
+            <span>Итого к оплате:</span>
+            <span id="grandTotalVal">0 ₽</span>
+          </div>
+        </div>
+
+        <button type="button" class="checkout-btn" id="checkoutBtn" data-node="47">Оформить заказ</button>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div data-node="48">© 2026 StickLab — виниловые стикеры и мерч</div>
+        <div data-node="49">Поддержка: hello@sticklab.example</div>
+      </div>
+    </footer>
+
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    (function () {
+      const MAX_MARKS = 10;
+      const TOTAL_SECONDS = 300;
+
+      let started = false;
+      let finished = false;
+      let markMode = false;
+      let secondsLeft = TOTAL_SECONDS;
+      let timerId = null;
+
+      let mystQty = 1;
+      let promoActive = false;
+      const cart = new Map();
+      const selectedNodes = new Set();
+
+      const _ targetsCheck = [233, 381, 603, 788, 973, 1158, 1343, 1639, 1713, 1750];
+
+      const _metaCatalog = [
+        { k: 233, t: ['Опе', 'чатка в гла', 'вном заго', 'ловке («сткиеры» вме', 'сто «стикеры»)'] },
+        { k: 381, t: ['Возмо', 'жность выб', 'рать и доба', 'вить −1 (отри', 'цательное кол-во) мис', 'тери-стикера'] },
+        { k: 603, t: ['Текст «Пока', 'зать только лими', 'тированные» выхо', 'дит за гра', 'ницы кнопки'] },
+        { k: 788, t: ['Би', 'тая кар', 'тинка в кар', 'точке «Пак Ки', 'бер-котик 2077»'] },
+        { k: 973, t: ['Дру', 'гой шрифт (с засе', 'чками) в опи', 'сании «Пак Буд', 'ни инженера»'] },
+        { k: 1158, t: ['Цена по ак', 'ции (390 ₽) вы', 'ше ста', 'рой перечёрк', 'нутой цены (290 ₽)'] },
+        { k: 1343, t: ['Съеха', 'вшая кно', 'пка «В кор', 'зину» у набора «Дед', 'лайн в огне»'] },
+        { k: 1639, t: ['Дата дос', 'тавки в про', 'шлом (май 2022 го', 'да) в кор', 'зине'] },
+        { k: 1713, t: ['Невер', 'ный подс', 'чёт итого', 'вой суммы в кор', 'зине (+85 ₽ к реаль', 'ной стоимости)'] },
+        { k: 1750, t: ['Нерабо', 'тающая кно', 'пка «Офор', 'мить заказ» в кор', 'зине'] }
+      ];
+
+      const startModal = document.getElementById('startModal');
+      const confirmModal = document.getElementById('confirmModal');
+      const appShell = document.getElementById('appShell');
+      const qaTimer = document.getElementById('qaTimer');
+      const qaCounter = document.getElementById('qaCounter');
+      const btnModeUse = document.getElementById('btnModeUse');
+      const btnModeMark = document.getElementById('btnModeMark');
+      const btnFinish = document.getElementById('btnFinish');
+      const toastBox = document.getElementById('toastBox');
+
+      let toastTimeout = null;
+      function showToast(msg) {
+        toastBox.textContent = msg;
+        toastBox.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => toastBox.classList.remove('show'), 2600);
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+      }
+
+      function setMode(isMark) {
+        if (!started || finished) return;
+        markMode = isMark;
+        document.body.classList.toggle('mode-mark', markMode);
+        btnModeUse.classList.toggle('active', !markMode);
+        btnModeMark.classList.toggle('active-mark', markMode);
+      }
+
+      btnModeUse.addEventListener('click', () => setMode(false));
+      btnModeMark.addEventListener('click', () => setMode(true));
+
+      document.addEventListener('keydown', (e) => {
+        if (!started || finished) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
+          setMode(!markMode);
+          showToast(markMode ? 'Включён режим отметки багов' : 'Включён обычный режим');
+        }
+      });
+
+      document.getElementById('btnStart').addEventListener('click', () => {
+        started = true;
+        startModal.classList.add('hidden');
+        appShell.classList.remove('locked');
+        btnFinish.disabled = false;
+
+        timerId = setInterval(() => {
+          secondsLeft--;
+          qaTimer.textContent = formatTime(secondsLeft);
+          qaTimer.classList.toggle('warn', secondsLeft <= 60 && secondsLeft > 20);
+          qaTimer.classList.toggle('danger', secondsLeft <= 20);
+
+          if (secondsLeft <= 0) {
+            clearInterval(timerId);
+            completeTest();
+          }
+        }, 1000);
+      });
+
+      btnFinish.addEventListener('click', () => {
+        if (!started || finished) return;
+        document.getElementById('confirmText').textContent =
+          'Отмечено элементов: ' + selectedNodes.size + ' из ' + MAX_MARKS +
+          '. Осталось времени: ' + formatTime(secondsLeft) + '. Показать итоговый результат?';
+        confirmModal.classList.remove('hidden');
+      });
+
+      document.getElementById('btnCancelFinish').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+      });
+
+      document.getElementById('btnConfirmFinish').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        completeTest();
+      });
+
+      // Перехват кликов в режиме отметки багов
+      function interceptMark(e) {
+        if (!started || finished || !markMode) return;
+        const nodeEl = e.target.closest('[data-node]');
+        if (!nodeEl) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.type === 'mousedown') return;
+
+        const id = Number(nodeEl.getAttribute('data-node'));
+        if (selectedNodes.has(id)) {
+          selectedNodes.delete(id);
+          nodeEl.classList.remove('user-marked');
+        } else {
+          if (selectedNodes.size >= MAX_MARKS) {
+            showToast('Лимит 10 меток исчерпан. Снимите одну метку, чтобы переставить её.');
+            return;
+          }
+          selectedNodes.add(id);
+          nodeEl.classList.add('user-marked');
+        }
+        qaCounter.textContent = 'Отмечено: ' + selectedNodes.size + ' / ' + MAX_MARKS;
+      }
+
+      document.addEventListener('mousedown', interceptMark, true);
+      document.addEventListener('click', interceptMark, true);
+
+      // Логика магазина в обычном режиме
+      document.querySelectorAll('[data-info]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          showToast(btn.getAttribute('data-info'));
+        });
+      });
+
+      const mystValEl = document.getElementById('mystVal');
+      document.getElementById('mystMinus').addEventListener('click', () => {
+        mystQty -= 1;
+        mystValEl.textContent = mystQty;
+      });
+      document.getElementById('mystPlus').addEventListener('click', () => {
+        mystQty += 1;
+        mystValEl.textContent = mystQty;
+      });
+      document.getElementById('mystAddBtn').addEventListener('click', () => {
+        addToCart('myst', 'Мистери-стикер', 90, mystQty);
+      });
+
+      document.querySelectorAll('.js-add').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          addToCart(
+            btn.getAttribute('data-id'),
+            btn.getAttribute('data-name'),
+            Number(btn.getAttribute('data-price')),
+            1
+          );
+        });
+      });
+
+      function addToCart(id, name, price, deltaQty) {
+        const existing = cart.get(id) || { name, price, qty: 0 };
+        existing.qty += deltaQty;
+        if (existing.qty === 0) {
+          cart.delete(id);
+        } else {
+          cart.set(id, existing);
+        }
+        renderCart();
+        showToast('Обновлено в корзине: ' + name + ' (' + deltaQty + ' шт.)');
+      }
+
+      document.getElementById('cartClearBtn').addEventListener('click', () => {
+        cart.clear();
+        promoActive = false;
+        document.getElementById('promoMsg').textContent = '';
+        renderCart();
+      });
+
+      document.getElementById('promoApplyBtn').addEventListener('click', () => {
+        const code = document.getElementById('promoInput').value.trim().toUpperCase();
+        const msgEl = document.getElementById('promoMsg');
+        if (code === 'NEW10') {
+          promoActive = true;
+          msgEl.style.color = '#16a34a';
+          msgEl.textContent = 'Промокод NEW10 применён (−10%)';
+        } else if (!code) {
+          msgEl.style.color = '#dc2626';
+          msgEl.textContent = 'Введите промокод';
+        } else {
+          promoActive = false;
+          msgEl.style.color = '#dc2626';
+          msgEl.textContent = 'Промокод не найден';
+        }
+        renderCart();
+      });
+
+      function renderCart() {
+        const box = document.getElementById('cartItems');
+        const countEl = document.getElementById('cartCount');
+        const subEl = document.getElementById('subTotalVal');
+        const discRow = document.getElementById('discountRow');
+        const discVal = document.getElementById('discountVal');
+        const grandEl = document.getElementById('grandTotalVal');
+
+        if (cart.size === 0) {
+          box.innerHTML = '<div class="cart-empty">В корзине пока пусто — добавьте любой стикерпак</div>';
+          countEl.textContent = '0';
+          subEl.textContent = '0 ₽';
+          discRow.style.display = 'none';
+          grandEl.textContent = '0 ₽';
+          return;
+        }
+
+        let totalCount = 0;
+        let subTotal = 0;
+        box.innerHTML = '';
+
+        cart.forEach((item, key) => {
+          totalCount += item.qty;
+          const lineSum = item.price * item.qty;
+          subTotal += lineSum;
+
+          const row = document.createElement('div');
+          row.className = 'c-row';
+          row.innerHTML =
+            '<span class="c-row__name"></span>' +
+            '<span class="c-row__meta"></span>' +
+            '<button type="button" class="c-row__del" title="Удалить">×</button>';
+          row.querySelector('.c-row__name').textContent = item.name;
+          row.querySelector('.c-row__meta').textContent = item.qty + ' шт. × ' + item.price + ' ₽';
+          row.querySelector('.c-row__del').addEventListener('click', () => {
+            cart.delete(key);
+            renderCart();
+          });
+          box.appendChild(row);
+        });
+
+        countEl.textContent = String(totalCount);
+        subEl.textContent = subTotal + ' ₽';
+
+        const discount = promoActive && subTotal > 0 ? Math.round(subTotal * 0.1) : 0;
+        if (discount > 0) {
+          discRow.style.display = 'flex';
+          discVal.textContent = '−' + discount + ' ₽';
+        } else {
+          discRow.style.display = 'none';
+        }
+
+        const displayGrand = (subTotal - discount) + 85;
+        grandEl.textContent = displayGrand + ' ₽';
+      }
+
+      // Фильтрация карточек
+      const filterButtons = document.querySelectorAll('[data-filter]');
+      const cards = document.querySelectorAll('.p-card');
+
+      function applyFilter(cat) {
+        filterButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-filter') === cat));
+        cards.forEach((card) => {
+          const cardCats = card.getAttribute('data-cat').split(' ');
+          const show = cat === 'all' || cardCats.includes(cat);
+          card.classList.toggle('hidden-by-filter', !show);
+        });
+      }
+
+      filterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => applyFilter(btn.getAttribute('data-filter')));
+      });
+
+      // Подведение итогов
+      function encodeKey(n) {
+        return n * 37 + 11;
+      }
+
+      function completeTest() {
+        if (finished) return;
+        finished = true;
+        clearInterval(timerId);
+        confirmModal.classList.add('hidden');
+        setMode(false);
+        document.body.classList.remove('mode-mark');
+        btnModeUse.disabled = true;
+        btnModeMark.disabled = true;
+        btnFinish.disabled = true;
+
+        // Показываем все карточки, чтобы подсвеченные баги не были скрыты фильтром
+        applyFilter('all');
+
+        let hits = 0;
+        const spent = TOTAL_SECONDS - secondsLeft;
+
+        // Проверяем ложные срабатывания
+        selectedNodes.forEach((nodeId) => {
+          const el = document.querySelector('[data-node="' + nodeId + '"]');
+          if (!el) return;
+          el.classList.remove('user-marked');
+          if (!_targetsCheck.includes(encodeKey(nodeId))) {
+            el.classList.add('res-false');
+          }
+        });
+
+        const listEl = document.getElementById('resultsList');
+        listEl.innerHTML = '';
+
+        _metaCatalog.forEach((bug, idx) => {
+          const nodeId = (bug.k - 11) / 37;
+          const el = document.querySelector('[data-node="' + nodeId + '"]');
+          const isHit = selectedNodes.has(nodeId);
+          if (isHit) hits++;
+
+          if (el) {
+            el.classList.remove('user-marked');
+            el.classList.add(isHit ? 'res-hit' : 'res-miss');
+          }
+
+          const item = document.createElement('div');
+          item.className = 'res-item';
+          item.innerHTML =
+            '<span class="res-dot ' + (isHit ? 'hit' : 'miss') + '">' +
+            (isHit ? 'Найден' : 'Пропущен') +
+            '</span>' +
+            '<span><strong>#' + (idx + 1) + '.</strong> ' + bug.t.join('') + '</span>';
+
+          item.addEventListener('click', () => {
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          });
+          listEl.appendChild(item);
+        });
+
+        document.getElementById('resScoreTitle').textContent =
+          'Найдено верно: ' + hits + ' из 10 багов';
+        document.getElementById('resMetaText').textContent =
+          'Затрачено времени: ' + formatTime(spent) + ' из 05:00 • Нажмите на любой пункт ниже, чтобы перейти к элементу на странице.';
+
+        const panel = document.getElementById('resultsPanel');
+        panel.classList.add('visible');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    })();
+  </script>
+</body>
+</html>
