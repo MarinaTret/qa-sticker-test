@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -1035,6 +1036,16 @@
       margin-bottom: 14px;
     }
 
+    .start-duration {
+      display: inline-block;
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-weight: 600;
+    }
+
     .rules-list {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -1159,10 +1170,11 @@
   <div class="modal-backdrop" id="startModal">
     <div class="modal-card">
       <h2>Найдите 10 багов за 10 минут</h2>
-      <p>Перед вами одностраничный магазин стикеров <strong>StickLab</strong>. На странице спрятано <strong>10 ошибок</strong>: 5 визуально-текстовых и 5 логических/функциональных.</p>
+      <p class="start-duration">Время на тестирование: <strong id="startDuration">10:00</strong></p>
+      <p>Перед вами магазин стикеров <strong>StickLab</strong>. На странице спрятано <strong>10 ошибок</strong>: 5 визуально-текстовых и 5 логических/функциональных.</p>
       <ul class="rules-list">
-        <li>В <strong>Обычном режиме</strong> проверяйте работу сайта: добавляйте стикеры в корзину, меняйте количество, пробуйте кнопки и поля.</li>
-        <li>Переключитесь в <strong>«Отметить баг»</strong> (кнопкой сверху или клавишей <strong>M</strong>) и кликните по проблемному элементу, чтобы поставить метку. Повторный клик снимает метку.</li>
+        <li>В <strong>Обычном режиме</strong> проверяйте работу сайта: добавляйте стикеры в корзину, меняйте количество, нажимайте на кнопки.</li>
+        <li>Переключитесь в <strong>Режим поиска багов</strong> (кнопкой сверху или клавишей <strong>M</strong>) и кликните по проблемному элементу, чтобы поставить метку. Повторный клик снимает метку.</li>
         <li>Одновременно доступно <strong>10 меток</strong> — штрафов за перестановку нет.</li>
         <li>По истечении 10 минут или по кнопке «Завершить раньше» откроется разбор всех найденных и пропущенных ошибок.</li>
       </ul>
@@ -1522,6 +1534,11 @@
         return m + ':' + s;
       }
 
+      // Keep every visible timer display synchronized with the configured test duration.
+      qaTimer.textContent = formatTime(TOTAL_SECONDS);
+      const startDuration = document.getElementById('startDuration');
+      if (startDuration) startDuration.textContent = formatTime(TOTAL_SECONDS);
+
       function setMode(isMark) {
         if (!started || finished) return;
         markMode = isMark;
@@ -1544,6 +1561,9 @@
       });
 
       document.getElementById('btnStart').addEventListener('click', () => {
+        secondsLeft = TOTAL_SECONDS;
+        qaTimer.textContent = formatTime(secondsLeft);
+        qaTimer.classList.remove('warn', 'danger');
         started = true;
         startModal.classList.add('hidden');
         appShell.classList.remove('locked');
@@ -1814,7 +1834,7 @@
         document.getElementById('resScoreTitle').textContent =
           'Найдено верно: ' + hits + ' из 10 багов';
         document.getElementById('resMetaText').textContent =
-          'Затрачено времени: ' + formatTime(spent) + ' из 10:00 • Нажмите на любой пункт ниже, чтобы перейти к элементу на странице.';
+          'Затрачено времени: ' + formatTime(spent) + ' из ' + formatTime(TOTAL_SECONDS) + ' • Нажмите на любой пункт ниже, чтобы перейти к элементу на странице.';
 
         const panel = document.getElementById('resultsPanel');
         panel.classList.add('visible');
